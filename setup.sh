@@ -1,0 +1,65 @@
+#!/bin/sh
+# Puts the workflow kit into a project. Run by a Claude session (see SETUP.md), safe to run again.
+#   setup.sh <project folder>
+#   setup.sh --files-only <project folder> <version>    used by update.sh
+SRC=$(cd "$(dirname "$0")" && pwd); ONLY=''
+[ "${1:-}" = --files-only ] && { ONLY=1; shift; }
+[ -d "${1:-}" ] || { echo "Usage: sh setup.sh <project folder>"; exit 2; }
+DIR=$(cd "$1" && pwd); VERSION=${2:-$(git -C "$SRC" describe --tags --exact-match 2>/dev/null)}
+[ -n "$VERSION" ] || { echo "STOP: use a published version of the kit: git clone --branch <newest v tag>."; exit 1; }
+cd "$DIR" || exit 1
+git rev-parse --git-dir >/dev/null 2>&1 || { echo "STOP: $DIR is not a git repository. Run: git init"; exit 1; }
+[ "$(git rev-parse --show-toplevel)" = "$(pwd -P)" ] || { echo "STOP: run this on the top folder of the repository: $(git rev-parse --show-toplevel)"; exit 1; }
+
+owned() { # the files that belong to the kit
+  mkdir -p .claude/rules .claude/kit .claude/commands
+  for f in .claude/rules/workflow.md .claude/commands/close.md .claude/kit/lib.sh .claude/kit/start.sh .claude/kit/close.sh .claude/kit/update.sh; do
+    cp "$SRC/files/$f" "$f.new" && mv "$f.new" "$f" || { echo "STOP: could not write $f"; exit 1; }
+  done
+  echo "$VERSION" > .claude/kit/VERSION
+}
+if [ -n "$ONLY" ]; then owned; exit 0; fi
+
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "STOP: commit or put away your changes first, so that this can be undone in one step."; exit 1; }
+if git rev-parse -q --verify HEAD >/dev/null && [ "$(git symbolic-ref -q --short HEAD)" != workflow-kit ]; then
+  git switch -q -c workflow-kit || { echo "STOP: could not make the branch workflow-kit."; exit 1; }
+  echo "done   branch workflow-kit (undo: switch back and delete it)"
+fi
+owned; echo "done   kit files $VERSION"
+todo() { echo "YOURS  $*"; }
+
+if [ ! -f .claude/kit/kit.conf ]; then
+  check=''; project=''; cmd='tdm'
+  if [ -f package.json ]; then
+    if grep -q '"verify:agent"' package.json; then check='npm run verify:agent'
+    else for s in lint typecheck test; do grep -q "\"$s\":" package.json && check="${check:+$check && }npm run $s"; done; fi
+  fi
+  [ -f .dispatch.json ] && project=$(tr -d ' \n' < .dispatch.json | sed -n 's/.*"captain":{"project":"\([^"]*\)".*/\1/p')
+  for t in scripts/tdm/tdm.mjs; do [ -f "$t" ] && cmd="node $t"; done
+  branch=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#origin/##')
+  sed -e "s#^check=.*#check=$(printf %s "$check" | sed 's/[&#\\]/\\&/g')#" -e "s#^tracker=.*#tracker=$project#" -e "s#^tracker_cmd=.*#tracker_cmd=$cmd#" -e "s#^branch=.*#branch=${branch:-main}#" "$SRC/templates/kit.conf" > .claude/kit/kit.conf
+  echo "done   .claude/kit/kit.conf (check: ${check:-none found}; tracker: ${project:-none found})"
+  todo "read .claude/kit/kit.conf line by line and correct it"
+fi
+
+if [ ! -f .claude/settings.json ]; then cp "$SRC/templates/settings.json" .claude/settings.json; echo "done   .claude/settings.json runs the start script"
+elif ! grep -q 'kit/start.sh' .claude/settings.json; then todo "add the SessionStart hook from $SRC/templates/settings.json to .claude/settings.json, and keep what is there"; fi
+
+mkdir -p docs
+if [ -f docs/STATUS.md ] && [ "$(wc -l < docs/STATUS.md)" -gt 60 ]; then
+  mkdir -p docs/archive; old="docs/archive/STATUS-until-$(date +%Y-%m-%d).md"
+  git mv docs/STATUS.md "$old" 2>/dev/null || mv docs/STATUS.md "$old"; echo "done   the old status log is now $old"
+  todo "move decisions that still hold from $old to CLAUDE.md or docs/, and open work to cards"
+fi
+[ -f docs/STATUS.md ] || { cp "$SRC/templates/STATUS.md" docs/STATUS.md; todo "write docs/STATUS.md: where the project is right now"; }
+
+if [ ! -f CLAUDE.md ]; then cp "$SRC/templates/CLAUDE.md" CLAUDE.md; todo "fill in CLAUDE.md with facts about this project"
+else
+  grep -q '^@docs/STATUS.md' CLAUDE.md || { printf '\n@docs/STATUS.md\n' >> CLAUDE.md; echo "done   CLAUDE.md loads docs/STATUS.md"; }
+  todo "take workflow text out of CLAUDE.md ($(wc -l < CLAUDE.md | tr -d ' ') lines now) and keep the facts"
+fi
+[ -f .standards-cursor ] && { git rm -q --cached .standards-cursor 2>/dev/null; rm -f .standards-cursor; echo "done   .standards-cursor removed"; }
+for f in .claude/rules/workflow.md .claude/settings.json .claude/kit/start.sh .claude/kit/kit.conf .claude/commands/close.md; do
+  git check-ignore -q "$f" && todo "git ignores $f: correct .gitignore, or the project does not carry its workflow"
+done
+echo "Nothing is committed yet."
