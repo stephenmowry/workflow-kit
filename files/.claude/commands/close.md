@@ -1,6 +1,7 @@
 ---
 description: Close the session - check, commit, push, confirm live, update the card and the status note
 ---
+
 Close the work of this session. The fixed steps are in `.claude/kit/close.sh`; you write only the words.
 
 1. If the start script said that a newer kit or organization page is out, run `sh .claude/kit/update.sh`, read the

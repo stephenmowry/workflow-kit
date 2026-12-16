@@ -20,6 +20,8 @@ Somebody asked you to set their project up with this kit. Do it in this order. A
    - **The old status log.** Read it once. A decision that still holds goes to `CLAUDE.md` or `docs/`. Open work goes
      to a card, or under Next in `docs/STATUS.md` without a tracker. The rest stays in the archive file.
    - **docs/STATUS.md.** Where the project is right now, from what you checked, not from memory.
+   - **Formatter.** When the check also looks at formatting, leave `.claude` out of it (`.prettierignore` or the like), so that a
+     kit update never turns the check red.
 4. Try it: `sh .claude/kit/start.sh` must print no FIX line that you can solve. Commit, then run
    `sh .claude/kit/close.sh --dry-run`.
 5. Existing project: push the branch and open a pull request. Its text says what was kept, what moved where and what was
