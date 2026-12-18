@@ -35,7 +35,11 @@ if [ ! -f .claude/kit/kit.conf ]; then
     else for s in lint typecheck test; do grep -q "\"$s\":" package.json && check="${check:+$check && }npm run $s"; done; fi
   fi
   [ -f .dispatch.json ] && project=$(tr -d ' \n' < .dispatch.json | sed -n 's/.*"captain":{"project":"\([^"]*\)".*/\1/p')
-  for t in scripts/tdm/tdm.mjs; do [ -f "$t" ] && cmd="node $t"; done
+  [ -n "$project" ] || project=$(cat CLAUDE.md AGENTS.md 2>/dev/null | sed -n 's/.*--project=\([a-z0-9][a-z0-9-]*\).*/\1/p' | head -n 1)
+  [ -f scripts/tdm/tdm.mjs ] && cmd="node scripts/tdm/tdm.mjs"
+  # The tracker's address is not a secret; take it from the example or local settings so the command works by itself.
+  base=$(cat .env.example .env.local.example .env.local 2>/dev/null | sed -n 's/^TDM_BASE_URL=["]*\(https:[^" ]*\).*/\1/p' | head -n 1)
+  [ -n "$base" ] && [ -n "$project" ] && cmd="env TDM_BASE_URL=$base $cmd"
   branch=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#origin/##')
   sed -e "s#^check=.*#check=$(printf %s "$check" | sed 's/[&#\\]/\\&/g')#" -e "s#^tracker=.*#tracker=$project#" -e "s#^tracker_cmd=.*#tracker_cmd=$cmd#" -e "s#^branch=.*#branch=${branch:-main}#" "$SRC/templates/kit.conf" > .claude/kit/kit.conf
   echo "done   .claude/kit/kit.conf (check: ${check:-none found}; tracker: ${project:-none found})"
@@ -48,7 +52,10 @@ elif ! grep -q 'kit/start.sh' .claude/settings.json; then todo "add the SessionS
 mkdir -p docs
 if [ -f docs/STATUS.md ] && [ "$(wc -l < docs/STATUS.md)" -gt 60 ]; then
   mkdir -p docs/archive; old="docs/archive/STATUS-until-$(date +%Y-%m-%d).md"
-  git mv docs/STATUS.md "$old" 2>/dev/null || mv docs/STATUS.md "$old"; echo "done   the old status log is now $old"
+  # A commit of its own, so that git shows a move and not 2,000 deleted and added lines.
+  git mv docs/STATUS.md "$old" && git commit -q -m "Move the old status log to $old" -- docs/STATUS.md "$old" ||
+    { echo "STOP: could not move docs/STATUS.md"; exit 1; }
+  echo "done   the old status log is now $old (committed by itself, so the move shows as a move)"
   todo "move decisions that still hold from $old to CLAUDE.md or docs/, and open work to cards"
 fi
 [ -f docs/STATUS.md ] || { cp "$SRC/templates/STATUS.md" docs/STATUS.md; todo "write docs/STATUS.md: where the project is right now"; }
@@ -58,8 +65,10 @@ else
   grep -q '^@docs/STATUS.md' CLAUDE.md || { printf '\n@docs/STATUS.md\n' >> CLAUDE.md; echo "done   CLAUDE.md loads docs/STATUS.md"; }
   todo "take workflow text out of CLAUDE.md ($(wc -l < CLAUDE.md | tr -d ' ') lines now) and keep the facts"
 fi
-[ -f .standards-cursor ] && { git rm -q --cached .standards-cursor 2>/dev/null; rm -f .standards-cursor; echo "done   .standards-cursor removed"; }
+[ -f .standards-cursor ] && { git rm -q --cached .standards-cursor 2>/dev/null; rm -f .standards-cursor; echo "done   .standards-cursor removed"
+  left=$(git grep -l 'standards-cursor' -- . 2>/dev/null | head -n 5 | tr '\n' ' '); [ -n "$left" ] && todo "these files still mention .standards-cursor: $left"; }
+[ -f AGENTS.md ] && todo "AGENTS.md: take out how sessions open and close, as in CLAUDE.md; keep what other tools need"
 for f in .claude/rules/workflow.md .claude/settings.json .claude/kit/start.sh .claude/kit/kit.conf .claude/commands/close.md; do
   git check-ignore -q "$f" && todo "git ignores $f: correct .gitignore, or the project does not carry its workflow"
 done
-echo "Nothing is committed yet."
+echo "Nothing else is committed yet."

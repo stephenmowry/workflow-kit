@@ -14,7 +14,7 @@ claude "Set this project up with the workflow kit at https://github.com/stephenm
 It works the same for a new project, for one that has its own way of working, and for one that never had any.
 An existing project gets a pull request to read and merge. To undo it, revert that merge.
 
-**Joining a project that already has it:** clone it, run `claude`, and say yes once to "trust this folder".
+**Joining a project that already has it:** clone it and run `claude`. If it asks whether to trust the folder, say yes.
 
 You need Claude Code and git, on macOS or Linux. Windows has not been tried.
 

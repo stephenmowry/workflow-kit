@@ -3,7 +3,7 @@
 Rewritten at every close, never added to. 60 lines at most. History: git log and the cards.
 
 ## Live
-- Nothing yet.
+- What people can use now. No commit numbers: the start script shows those.
 
 ## In progress
 - Nothing.

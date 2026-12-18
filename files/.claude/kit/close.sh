@@ -3,11 +3,30 @@
 #   close.sh              the normal way
 #   close.sh --approved   the operator said yes to what the last run named
 #   close.sh --dry-run    everything except the push
+#   close.sh --live       only confirm that what is on the main branch now is live (after a merge)
 KIT=$(cd "$(dirname "$0")" && pwd); cd "$KIT/../.." || exit 1
 . "$KIT/lib.sh"
-APPROVED=''; DRY=''
-for a in "$@"; do case "$a" in --approved) APPROVED=1;; --dry-run) DRY=1;; *) echo "Unknown option: $a"; exit 2;; esac; done
+APPROVED=''; DRY=''; LIVE=''
+for a in "$@"; do case "$a" in --approved) APPROVED=1;; --dry-run) DRY=1;; --live) LIVE=1;; *) echo "Unknown option: $a"; exit 2;; esac; done
 stop() { echo "STOP: $*"; exit 1; }
+GIT_DIR_SHARED=$(git rev-parse --git-common-dir)
+main=$(conf branch main)
+confirm_live() { # confirm_live <sha>
+  live=$(conf live)
+  if [ -z "$live" ]; then echo "Pushed. This project has no live check (live= in .claude/kit/kit.conf), so confirm it yourself."; return 0; fi
+  live=$(printf '%s\n' "$live" | sed "s/{sha}/$1/g"); echo "Live check: $live"
+  sh -c "$live" || stop "it is pushed, but not confirmed live. Find out why now."
+  # Whatever was merged up to here is now confirmed too. Before any more output, so a reader that stops early cannot skip it.
+  if [ -f "$GIT_DIR_SHARED/kit-unconfirmed" ]; then
+    while read -r b s; do git merge-base --is-ancestor "$s" "$1" 2>/dev/null || echo "$b $s"; done < "$GIT_DIR_SHARED/kit-unconfirmed" > "$GIT_DIR_SHARED/kit-unconfirmed.new"
+    mv "$GIT_DIR_SHARED/kit-unconfirmed.new" "$GIT_DIR_SHARED/kit-unconfirmed"
+  fi
+  echo "LIVE: $(git rev-parse --short "$1")"
+}
+if [ -n "$LIVE" ]; then
+  git fetch -q origin || stop "could not reach the remote."
+  confirm_live "$(git rev-parse "origin/$main")"; exit 0
+fi
 
 branch=$(git symbolic-ref -q --short HEAD) || stop "not on a branch. Make one first: git switch -c <name>"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { git status --short --untracked-files=no; stop "these changes are not committed."; }
@@ -16,7 +35,6 @@ new=$(git status --porcelain | sed -n 's/^?? /  /p'); [ -n "$new" ] && { echo "N
 git remote get-url origin >/dev/null 2>&1 || stop "this repository has no remote called origin."
 git fetch -q origin || stop "could not reach the remote."
 
-main=$(conf branch main)
 if [ "$(conf close push)" = pr ] && [ "$branch" = "$main" ]; then stop "this project takes changes through pull requests. Move your commits to a branch: git switch -c <name>"; fi
 if git rev-parse -q --verify "origin/$branch" >/dev/null; then
   git rebase -q "origin/$branch" >/dev/null 2>&1 || { git rebase --abort 2>/dev/null; stop "your commits conflict with what is on origin/$branch. Pull and solve that first."; }
@@ -60,11 +78,9 @@ sha=$(git rev-parse HEAD)
 [ -n "$DRY" ] && { echo "DRY RUN: would push $(git rev-parse --short HEAD) to $branch."; exit 0; }
 git push -q -u origin "$branch" || stop "the push was refused. Nothing is live."
 echo "Pushed $(git rev-parse --short HEAD) to $branch."
-if [ "$branch" != "$main" ]; then echo "Next: open a pull request for $branch. Nothing is live until it is merged."; exit 0; fi
+if [ "$branch" != "$main" ]; then
+  echo "$branch $sha" >> "$GIT_DIR_SHARED/kit-unconfirmed"
+  echo "Next: open a pull request for $branch. Nothing is live until it is merged; the next session start says when to confirm it."; exit 0
+fi
 
-live=$(conf live)
-if [ -n "$live" ]; then
-  live=$(printf '%s\n' "$live" | sed "s/{sha}/$sha/g"); echo "Live check: $live"
-  sh -c "$live" || stop "it is pushed, but not confirmed live. Find out why now."
-  echo "LIVE: $(git rev-parse --short HEAD)"
-else echo "Pushed. This project has no live check (live= in .claude/kit/kit.conf), so confirm it yourself."; fi
+confirm_live "$sha"

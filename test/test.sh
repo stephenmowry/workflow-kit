@@ -53,17 +53,29 @@ set_conf close pr; git commit -qam pr
 t "pull request projects refuse main" 'sh .claude/kit/close.sh | grep -q "through pull requests"'
 git switch -q -c feature; set_conf check true; git commit -qam c
 t "and push a branch" 'sh .claude/kit/close.sh | grep -q "open a pull request"'
-git switch -q main; git reset -q --hard origin/main
+t "start reminds nobody yet" '! sh .claude/kit/start.sh | grep -q "CHECK:"'
+git switch -q main; git reset -q --hard origin/main; git merge -q --no-ff -m merge feature; git push -q
+t "a merged branch is named at start" 'sh .claude/kit/start.sh | grep -q "CHECK: feature was merged"'
+t "--live confirms main" 'sh .claude/kit/close.sh --live | grep -q "^shows $(git rev-parse origin/main)"'
+t "--live clears the reminder" '! sh .claude/kit/start.sh | grep -q "CHECK:"'
+git reset -q --hard origin/main
 
 # --- start
 t "silent for an unattended worker" '[ -z "$(DISPATCH_WORKER=1 sh .claude/kit/start.sh)" ]'
 set_conf email_domain example.org; t "wrong address is named" 'sh .claude/kit/start.sh | grep -q "FIX: commits here"'
 cat > "$T/tdm" <<'F'
 #!/bin/sh
-case "$*" in *in_progress*) echo "[issue list] 1 row(s)"; echo "My App-7  in_progress  high  Doing";; *todo*) echo "[issue list] 1 row(s)"; echo "My App-8  todo  high  Next";; *in_review*) echo "[issue list] 2 row(s)"; echo "My App-1  x"; echo "My App-2  x";; esac
+r() { printf '%s  %s  %s  %s  -  Some epic  -  2d  %s  %s  yes  0  0\n' "$@"; }
+case "$*" in *--all*) ;; *) echo "[issue list] 0 row(s)"; exit 0;; esac
+echo "[issue list] some row(s)"
+case "$*" in *in_progress*) r "My App-7" in_progress high Doing interactive -;;
+  *todo*) r "My App-8" todo high Next interactive -;;
+  *backlog*) r "My App-9" backlog low "For later" interactive -; r "My App-10" backlog low "Ask me" none -; r "My App-11" backlog low Held interactive BLOCKED;;
+  *in_review*) r "My App-1" in_review low A interactive -; r "My App-2" in_review low B interactive -;; esac
 F
 chmod +x "$T/tdm"; set_conf tracker my-app; set_conf tracker_cmd "$T/tdm"; S=$(sh .claude/kit/start.sh)
-t "cards are shown" 'echo "$S" | grep -q "My App-7" && echo "$S" | grep -q "My App-8" && echo "$S" | grep -q "in review): 2"'
+t "cards are shown" 'echo "$S" | grep -q "My App-7 high Doing" && echo "$S" | grep -q "My App-8" && echo "$S" | grep -q "operator: 2 cards"'
+t "backlog shown, held cards counted" 'echo "$S" | grep -q "My App-9 low For later" && echo "$S" | grep -q "My App-10 low Ask me \[for a person\]" && echo "$S" | grep -q "1 on hold" && ! echo "$S" | grep -q "My App-11"'
 set_conf tracker_cmd "$T/none"; t "no tracker: one sentence, no stop" 'sh .claude/kit/start.sh | grep -q "FIX: the card list"'
 i=0; while [ $i -lt 70 ]; do echo x >> docs/STATUS.md; i=$((i+1)); done
 t "a long note is named" 'sh .claude/kit/start.sh | grep -q "60 is the most"'
@@ -88,15 +100,17 @@ t "kit out of reach changes nothing" 'sh .claude/kit/update.sh | grep -q "cannot
 
 # --- an old project
 mkdir "$T/old"; cd "$T/old" || exit 1; git init -q; mkdir -p docs .claude; i=0; while [ $i -lt 300 ]; do echo "entry $i" >> docs/STATUS.md; i=$((i+1)); done
-echo "# Old" > CLAUDE.md; echo abc > .standards-cursor; echo '{"permissions":{}}' > .claude/settings.json
-echo '{"scripts":{"lint":"x","test":"y"}}' > package.json; echo '{"version":1,"captain":{"project":"old-app"}}' > .dispatch.json
+printf '# Old\nCards: tdm issue list --project=old-app-two\n' > CLAUDE.md; echo 'TDM_BASE_URL="https://tracker.example.com"' > .env.local.example; echo "# Old agents" > AGENTS.md; echo abc > .standards-cursor; echo '{"permissions":{}}' > .claude/settings.json
+echo '{"scripts":{"lint":"x","test":"y"}}' > package.json; echo "see .standards-cursor" > notes.txt
 git add -A; git commit -qm old; BEFORE=$(git rev-parse HEAD); O=$(sh "$T/kit/setup.sh" .)
 t "old project: on its own branch" '[ "$(git symbolic-ref --short HEAD)" = workflow-kit ]'
 t "old project: log kept in the archive" '[ "$(cat docs/archive/STATUS-until-*.md | wc -l)" -eq 300 ] && [ "$(wc -l < docs/STATUS.md)" -le 60 ]'
 t "old project: cursor gone, note loaded" '[ ! -f .standards-cursor ] && grep -q "^@docs/STATUS.md" CLAUDE.md'
-t "old project: check and tracker found" 'grep -q "^check=npm run lint && npm run test$" .claude/kit/kit.conf && grep -q "^tracker=old-app$" .claude/kit/kit.conf'
+t "old project: check and tracker found" 'grep -q "^check=npm run lint && npm run test$" .claude/kit/kit.conf && grep -q "^tracker=old-app-two$" .claude/kit/kit.conf && grep -q "^tracker_cmd=env TDM_BASE_URL=https://tracker.example.com tdm$" .claude/kit/kit.conf'
+t "old project: the log moves as a move" '[ "$(git diff --name-status -M HEAD~1 HEAD | cut -c1)" = R ]'
+t "old project: leftovers named" 'echo "$O" | grep -q "still mention .standards-cursor: notes.txt" && echo "$O" | grep -q "YOURS  AGENTS.md"'
 t "old project: settings kept, hook left to the session" 'grep -q permissions .claude/settings.json && echo "$O" | grep -q "YOURS  add the SessionStart hook"'
 git add -A; git commit -qm kit; C=$(md5sum .claude/kit/kit.conf 2>/dev/null || md5 -q .claude/kit/kit.conf); sh "$T/kit/setup.sh" . >/dev/null
 t "running it again is safe" '[ "$C" = "$(md5sum .claude/kit/kit.conf 2>/dev/null || md5 -q .claude/kit/kit.conf)" ] && [ "$(grep -c "^@docs/STATUS.md" CLAUDE.md)" = 1 ]'
-git revert --no-edit HEAD >/dev/null; t "one revert undoes it" 'git diff --quiet "$BEFORE" HEAD'
+git revert --no-edit "$BEFORE..HEAD" >/dev/null; t "reverting the branch undoes it" 'git diff --quiet "$BEFORE" HEAD'
 [ $BAD = 0 ] && echo "All good." ; exit $BAD

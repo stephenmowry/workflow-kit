@@ -16,7 +16,8 @@ This file is a copy. Change it in the workflow kit, not here: the next kit updat
 
 - The start script has printed the git state, the cards and anything that is missing. Do not collect it again.
 - Work on a card. No card yet: make one first. Read the whole card with its comments, not its line in the list.
-- A card that is blocked, or marked for a person, is not yours. Say so and take the next one.
+- A card that is on hold, or marked for a person, is not yours to pick. Say so and take the next one. When the
+  operator names such a card, it is yours: if the tracker then refuses to move it, make it agent-workable and say so.
 - No tracker in this project: skip every line about cards.
 
 ## While you work
@@ -47,7 +48,9 @@ long, a copy made just before, or the old values saved in the same migration. On
 - One comment on the card: what changed, how to use it, how it was checked, what is live, what is left.
   Then move it to In Review. Never to Done: that is the operator's.
 - Rewrite `docs/STATUS.md`, 60 lines at most. It says where things are now. History is in git and on the cards.
-- You watch your own push until it is confirmed live. Do not hand that back.
+  It never names the live commit: the note is written before the push, and the start script shows the commits.
+- You watch your own push until it is confirmed live. Do not hand that back. After a pull request is merged, the
+  start script says so: run `sh .claude/kit/close.sh --live`.
 
 ## Talking to the operator
 

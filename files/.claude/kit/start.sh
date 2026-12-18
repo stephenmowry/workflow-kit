@@ -34,15 +34,35 @@ trap 'rm -f "$OUT"' EXIT
   # --- cards
   project=$(conf tracker); cmd=$(conf tracker_cmd tdm)
   if [ -n "$project" ]; then
-    first=${cmd##*/}; list() { limited 8 sh -c "$cmd issue list --project='$project' --status=$1" </dev/null 2>/dev/null; }
-    if t=$(list in_progress) && [ -n "$t" ]; then
-      rows() { printf '%s\n' "$1" | grep -E '^[A-Za-z][A-Za-z0-9 ._-]*-[0-9]+ ' | cut -c1-120; }
-      echo "Cards in progress:"; { rows "$t"; echo; } | sed '/^$/d' | head -n 8
-      echo "Cards to do:"; t=$(list todo); { rows "$t"; echo; } | sed '/^$/d' | head -n 12
-      t=$(list in_review); echo "Waiting for the operator to look at (in review): $(rows "$t" | wc -l | tr -d ' ') cards."
+    list() { limited 8 sh -c "$cmd issue list --project='$project' --status=$1 --all" </dev/null 2>/dev/null; }
+    # Rows of the tdm table, shortened to: id, priority, title, and why it is not for a session.
+    rows() { printf '%s\n' "$1" | grep -E '^[A-Za-z][A-Za-z0-9 ._-]*-[0-9]+ ' | awk -F '  +' '{
+      note = ""; for (k = 5; k <= NF; k++) { if ($k == "BLOCKED") note = " [on hold]"; else if ($k == "none" && note == "") note = " [for a person]" }
+      printf "  %s %s %s%s\n", $1, $3, $4, note }'; }
+    show() { # show <heading> <rows> <most>: the cards a session can take first, then how many are held
+      r=$(rows "$2"); [ -z "$r" ] && return
+      free=$(printf '%s\n' "$r" | grep -v '\[on hold\]'); held=$(printf '%s\n' "$r" | grep -c '\[on hold\]')
+      echo "$1"; [ -n "$free" ] && printf '%s\n' "$free" | head -n "$3"
+      n=$(printf '%s\n' "$free" | grep -c .); [ "$n" -gt "$3" ] && echo "  and $((n - $3)) more"
+      [ "$held" -gt 0 ] && echo "  $held on hold, not listed"
+    }
+    if t=$(list in_progress) && printf '%s\n' "$t" | grep -q 'row(s)'; then
+      show "In progress:" "$t" 8
+      show "To do:" "$(list todo)" 10
+      show "Backlog:" "$(list backlog)" 8
+      echo "In review, waiting for the operator: $(rows "$(list in_review)" | grep -c .) cards."
     else
       echo "FIX: the card list did not answer. Not signed in: run '$cmd login'. Command missing: see tracker_cmd in .claude/kit/kit.conf. Work goes on without cards meanwhile."
     fi
+  fi
+
+  # --- a merged pull request that nobody has seen go live yet
+  if [ -s "$GIT_DIR_SHARED/kit-unconfirmed" ] && [ -n "$(conf live)" ]; then
+    main=$(conf branch main)
+    while read -r b sha; do
+      git merge-base --is-ancestor "$sha" "origin/$main" 2>/dev/null &&
+        echo "CHECK: $b was merged into $main and nobody has confirmed it is live. Run: sh .claude/kit/close.sh --live"
+    done < "$GIT_DIR_SHARED/kit-unconfirmed"
   fi
 
   # --- notes
