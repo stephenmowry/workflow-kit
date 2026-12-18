@@ -94,6 +94,8 @@ t "nothing half done: uncommitted kit files stop an update" 'echo "$U" | grep -q
 rm conf.before; git add -A; git commit -qm org; U=$(sh .claude/kit/update.sh)
 t "update brings the files" '[ "$(cat .claude/kit/VERSION)" = v10 ] && grep -q "new rule" .claude/rules/workflow.md'
 t "update brings the organization page" 'grep -q "org fact" .claude/rules/org.md'
+(cd "$T/org" && echo "- second fact" >> PAGE.md && git commit -qam two); git add -A; git commit -qm org1
+t "a changed organization page is brought in" 'sh .claude/kit/update.sh | grep -q "page is up to date" && grep -q "second fact" .claude/rules/org.md && [ "$(cat .claude/kit/ORG_VERSION)" = "$(git -C "$T/org" rev-parse HEAD)" ]'
 t "update leaves the choices alone" '[ -z "$(git status --porcelain .claude/kit/kit.conf)" ]'
 git add -A; git commit -qm kit; set_conf kit "$T/gone"; git commit -qam gone
 t "kit out of reach changes nothing" 'sh .claude/kit/update.sh | grep -q "cannot be reached"'
