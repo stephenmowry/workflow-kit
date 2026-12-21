@@ -25,4 +25,4 @@ if [ -n "$org" ]; then
     else echo "NOTE: the organization's rules repo has no $page."; fi
   else echo "NOTE: you cannot read the organization's rules repo, so its page stays as it is."; fi
 fi
-git status --short -- .claude
+git status --short -- .claude AGENTS.md

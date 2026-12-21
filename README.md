@@ -1,6 +1,6 @@
 # Workflow kit
 
-A small set of files that gives a project one simple way of working with Claude Code. The files live in the
+A small set of files that gives a project one simple way of working with Claude Code or Codex. The files live in the
 project's own repository, so everybody who opens it has them. Nothing is installed on your computer.
 
 ## Start
@@ -14,9 +14,12 @@ claude "Set this project up with the workflow kit at https://github.com/stephenm
 It works the same for a new project, for one that has its own way of working, and for one that never had any.
 An existing project gets a pull request to read and merge. To undo it, revert that merge.
 
-**Joining a project that already has it:** clone it and run `claude`. If it asks whether to trust the folder, say yes.
+**Joining a project that already has it:** clone it and run `claude` or `codex`. If it asks whether to trust the folder, say yes.
 
-You need Claude Code and git, on macOS or Linux. Windows has not been tried.
+You need Claude Code or Codex, plus git, on macOS or Linux. Windows has not been tried.
+
+Setup and updates manage only the marked workflow-kit block in `AGENTS.md`.
+Keep project instructions outside it. In Codex, say “Incipiat” to see what is waiting.
 
 ## What you get
 

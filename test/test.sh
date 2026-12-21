@@ -13,12 +13,26 @@ use_kit() { sed "s#^kit=.*#kit=$T/kit#" .claude/kit/kit.conf > k && mv k .claude
 set_conf() { sed "s#^$1=.*#$1=$2#" .claude/kit/kit.conf > k && mv k .claude/kit/kit.conf; }
 t "rules stay under 150 lines" '[ "$(wc -l < "$SRC/files/.claude/rules/workflow.md")" -le 150 ]'
 
+(
+  mkdir "$T/routing" && cd "$T/routing" && git init -q || exit 1
+  printf '# Local rules\n\n<!-- BEGIN:nextjs-agent-rules -->\nKeep me\n' > AGENTS.md
+  cp AGENTS.md "$T/original"; git add AGENTS.md && git commit -qm original || exit 1
+  sh "$T/kit/setup.sh" --files-only . v1 || exit 1
+  git commit -qam routing || exit 1
+  sh "$T/kit/setup.sh" --files-only . v2 && git diff --exit-code -- AGENTS.md || exit 1
+  tail -n 4 AGENTS.md | cmp - "$T/original" || exit 1
+  echo local >> AGENTS.md
+  if sh "$T/kit/setup.sh" --files-only . v3; then exit 1; fi
+  grep -q '^local$' AGENTS.md && [ "$(cat .claude/kit/VERSION)" = v2 ]
+) && echo "ok   routing preserves project rules and refuses dirty files" || BAD=1
+
 # --- new project
 mkdir "$T/new"; cd "$T/new" || exit 1
 t "not a repository: says what to do" 'sh "$T/kit/setup.sh" . | grep -q "Run: git init"'
 git init -q; O=$(sh "$T/kit/setup.sh" .)
 t "new project: stays on main" '[ "$(git symbolic-ref --short HEAD)" = main ]'
 t "new project: has every file" '[ -f .claude/rules/workflow.md ] && [ -f .claude/settings.json ] && [ -f CLAUDE.md ] && [ -f docs/STATUS.md ] && [ "$(cat .claude/kit/VERSION)" = v1 ]'
+t "Codex startup and close" 'grep -q "kit/start.sh" AGENTS.md && grep -q "rules/org.md" AGENTS.md && grep -q "commands/close.md" AGENTS.md && grep -q "kit/close.sh" AGENTS.md'
 use_kit; S=$(sh .claude/kit/start.sh)
 t "start works without a remote or cards" 'echo "$S" | grep -q "^Branch main" && ! echo "$S" | grep -qE "FIX|Cards"'
 git add -A; git commit -qm start

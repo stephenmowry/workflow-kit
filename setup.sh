@@ -11,7 +11,37 @@ cd "$DIR" || exit 1
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "STOP: $DIR is not a git repository. Run: git init"; exit 1; }
 [ "$(git rev-parse --show-toplevel)" = "$(pwd -P)" ] || { echo "STOP: run this on the top folder of the repository: $(git rev-parse --show-toplevel)"; exit 1; }
 
+install_routing() (
+  file=AGENTS.md
+  if [ -L "$file" ] || [ -n "$(git status --porcelain -- "$file")" ]; then
+    echo "STOP: $file is a symlink or has local changes. Resolve it before setup."
+    exit 1
+  fi
+  tmp=$(mktemp ./AGENTS.md.XXXXXX) || exit 1
+  trap 'rm -f "$tmp"' EXIT
+  if [ -f "$file" ]; then
+    cp -p "$file" "$tmp" || exit 1
+    # Validate the pair before replacing anything. Keep project and generated text intact.
+    awk '
+      /^<!-- BEGIN:workflow-kit -->$/ { if (seen++ || inside) exit 1; inside=1; next }
+      /^<!-- END:workflow-kit -->$/ { if (!inside) exit 1; inside=0; next }
+      END { if (inside) exit 1 }
+    ' "$file" || { echo "STOP: check workflow-kit markers in $file."; exit 1; }
+  else
+    chmod 644 "$tmp" || exit 1
+  fi
+  if [ -f "$file" ] && grep -q '^<!-- BEGIN:workflow-kit -->$' "$file"; then
+    sed -e '/^<!-- BEGIN:workflow-kit -->$/r '"$SRC/templates/AGENTS.md" \
+        -e '/^<!-- BEGIN:workflow-kit -->$/,/^<!-- END:workflow-kit -->$/d' "$file" > "$tmp" || exit 1
+  else
+    cat "$SRC/templates/AGENTS.md" > "$tmp" || exit 1
+    if [ -s "$file" ]; then printf '\n' >> "$tmp" && cat "$file" >> "$tmp" || exit 1; fi
+  fi
+  mv "$tmp" "$file"
+)
+
 owned() { # the files that belong to the kit
+  install_routing || exit 1
   mkdir -p .claude/rules .claude/kit .claude/commands
   for f in .claude/rules/workflow.md .claude/commands/close.md .claude/kit/lib.sh .claude/kit/start.sh .claude/kit/close.sh .claude/kit/update.sh; do
     cp "$SRC/files/$f" "$f.new" && mv "$f.new" "$f" || { echo "STOP: could not write $f"; exit 1; }
@@ -67,7 +97,7 @@ else
 fi
 [ -f .standards-cursor ] && { git rm -q --cached .standards-cursor 2>/dev/null; rm -f .standards-cursor; echo "done   .standards-cursor removed"
   left=$(git grep -l 'standards-cursor' -- . 2>/dev/null | head -n 5 | tr '\n' ' '); [ -n "$left" ] && todo "these files still mention .standards-cursor: $left"; }
-[ -f AGENTS.md ] && todo "AGENTS.md: take out how sessions open and close, as in CLAUDE.md; keep what other tools need"
+[ -f AGENTS.md ] && todo "AGENTS.md: keep the workflow-kit block and remove any obsolete session instructions outside it"
 for f in .claude/rules/workflow.md .claude/settings.json .claude/kit/start.sh .claude/kit/kit.conf .claude/commands/close.md; do
   git check-ignore -q "$f" && todo "git ignores $f: correct .gitignore, or the project does not carry its workflow"
 done
