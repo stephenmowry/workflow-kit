@@ -55,6 +55,7 @@ migrate() { # kit v5 and older lived in .claude/: move what the project owns, re
       mv .claude/settings.json.new .claude/settings.json || return 1
   fi
   echo "done   the kit moved from .claude/ to .workflow/ (its choices and the organization page came along)"
+  MOVED=1
   return 0
 }
 
@@ -75,6 +76,11 @@ owned() { # the files that belong to the kit
   done
   echo "$VERSION" > .workflow/kit/VERSION
   claude_imports
+  if [ -n "${MOVED:-}" ]; then
+    # Staged together, so that the commit that takes the old files away also brings the new ones.
+    git add -A -- .workflow .claude AGENTS.md CLAUDE.md 2>/dev/null
+    echo "NOTE: the move is staged as a whole. Commit it in one commit: git commit -m 'Workflow kit $VERSION: .workflow/'"
+  fi
 }
 if [ -n "$ONLY" ]; then owned; exit 0; fi
 

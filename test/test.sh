@@ -151,7 +151,8 @@ t "v5: the old kit files are gone, the project own rule stays" '[ ! -e .claude/k
 t "v5: the hook points to the new place, other settings kept" 'grep -q ".workflow/kit/start.sh" .claude/settings.json && ! grep -q ".claude/kit" .claude/settings.json && grep -q permissions .claude/settings.json'
 t "v5: Claude loads the rules and the org page" 'grep -qx "@.workflow/rules/workflow.md" CLAUDE.md && grep -qx "@.workflow/rules/org.md" CLAUDE.md'
 t "v5: /close points to the shared steps" 'grep -q "Follow .\.workflow/close.md" .claude/commands/close.md && [ "$(cat .workflow/kit/VERSION)" = v6 ]'
-git add -A; git commit -qm v6; C=$(git rev-parse HEAD); sh "$T/kit/setup.sh" --files-only . v6 >/dev/null
+t "v5: the whole move is staged together" '[ -n "$(git diff --cached --name-only -- .workflow/kit/start.sh)" ] && [ -n "$(git diff --cached --name-only -- .claude/kit/start.sh)" ] && [ -n "$(git diff --cached --name-only -- CLAUDE.md)" ]'
+git add -A; git commit -qm v6s; sh "$T/kit/setup.sh" --files-only . v6 >/dev/null
 t "v5: a second run changes nothing" '[ -z "$(git status --porcelain)" ]'
 
 [ $BAD = 0 ] && echo "All good." ; exit $BAD
