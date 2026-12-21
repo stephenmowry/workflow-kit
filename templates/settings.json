@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/kit/start.sh\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.workflow/kit/start.sh\"",
             "timeout": 60
           }
         ]

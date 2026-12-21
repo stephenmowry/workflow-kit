@@ -40,13 +40,41 @@ install_routing() (
   mv "$tmp" "$file"
 )
 
+migrate() { # kit v5 and older lived in .claude/: move what the project owns, remove the kit's old copies
+  if [ ! -d .claude/kit ] && [ ! -f .claude/rules/workflow.md ]; then return 0; fi
+  mkdir -p .workflow/kit .workflow/rules
+  for f in kit.conf ORG_VERSION; do
+    if [ -f ".claude/kit/$f" ] && [ ! -f ".workflow/kit/$f" ]; then mv ".claude/kit/$f" ".workflow/kit/$f"; fi
+  done
+  if [ -f .claude/rules/org.md ] && [ ! -f .workflow/rules/org.md ]; then mv .claude/rules/org.md .workflow/rules/org.md; fi
+  rm -f .claude/kit/lib.sh .claude/kit/start.sh .claude/kit/close.sh .claude/kit/update.sh .claude/kit/VERSION \
+        .claude/rules/workflow.md .claude/rules/org.md
+  rmdir .claude/kit .claude/rules 2>/dev/null
+  if [ -f .claude/settings.json ] && grep -q '\.claude/kit/start\.sh' .claude/settings.json; then
+    sed 's#\.claude/kit/start\.sh#.workflow/kit/start.sh#g' .claude/settings.json > .claude/settings.json.new &&
+      mv .claude/settings.json.new .claude/settings.json || return 1
+  fi
+  echo "done   the kit moved from .claude/ to .workflow/ (its choices and the organization page came along)"
+  return 0
+}
+
+claude_imports() { # Claude loads the rules through CLAUDE.md; other agents are sent to them by AGENTS.md
+  [ -f CLAUDE.md ] || return 0
+  for f in .workflow/rules/workflow.md .workflow/rules/org.md; do
+    if [ -f "$f" ] && ! grep -qx "@$f" CLAUDE.md; then printf '\n@%s\n' "$f" >> CLAUDE.md; fi
+  done
+  return 0
+}
+
 owned() { # the files that belong to the kit
   install_routing || exit 1
-  mkdir -p .claude/rules .claude/kit .claude/commands
-  for f in .claude/rules/workflow.md .claude/commands/close.md .claude/kit/lib.sh .claude/kit/start.sh .claude/kit/close.sh .claude/kit/update.sh; do
+  migrate || { echo "STOP: could not move the kit out of .claude/"; exit 1; }
+  mkdir -p .workflow/rules .workflow/kit .claude/commands
+  for f in .workflow/rules/workflow.md .workflow/close.md .claude/commands/close.md .workflow/kit/lib.sh .workflow/kit/start.sh .workflow/kit/close.sh .workflow/kit/update.sh; do
     cp "$SRC/files/$f" "$f.new" && mv "$f.new" "$f" || { echo "STOP: could not write $f"; exit 1; }
   done
-  echo "$VERSION" > .claude/kit/VERSION
+  echo "$VERSION" > .workflow/kit/VERSION
+  claude_imports
 }
 if [ -n "$ONLY" ]; then owned; exit 0; fi
 
@@ -58,7 +86,7 @@ fi
 owned; echo "done   kit files $VERSION"
 todo() { echo "YOURS  $*"; }
 
-if [ ! -f .claude/kit/kit.conf ]; then
+if [ ! -f .workflow/kit/kit.conf ]; then
   check=''; project=''; cmd='tdm'
   if [ -f package.json ]; then
     if grep -q '"verify:agent"' package.json; then check='npm run verify:agent'
@@ -71,9 +99,9 @@ if [ ! -f .claude/kit/kit.conf ]; then
   base=$(cat .env.example .env.local.example .env.local 2>/dev/null | sed -n 's/^TDM_BASE_URL=["]*\(https:[^" ]*\).*/\1/p' | head -n 1)
   [ -n "$base" ] && [ -n "$project" ] && cmd="env TDM_BASE_URL=$base $cmd"
   branch=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#origin/##')
-  sed -e "s#^check=.*#check=$(printf %s "$check" | sed 's/[&#\\]/\\&/g')#" -e "s#^tracker=.*#tracker=$project#" -e "s#^tracker_cmd=.*#tracker_cmd=$cmd#" -e "s#^branch=.*#branch=${branch:-main}#" "$SRC/templates/kit.conf" > .claude/kit/kit.conf
-  echo "done   .claude/kit/kit.conf (check: ${check:-none found}; tracker: ${project:-none found})"
-  todo "read .claude/kit/kit.conf line by line and correct it"
+  sed -e "s#^check=.*#check=$(printf %s "$check" | sed 's/[&#\\]/\\&/g')#" -e "s#^tracker=.*#tracker=$project#" -e "s#^tracker_cmd=.*#tracker_cmd=$cmd#" -e "s#^branch=.*#branch=${branch:-main}#" "$SRC/templates/kit.conf" > .workflow/kit/kit.conf
+  echo "done   .workflow/kit/kit.conf (check: ${check:-none found}; tracker: ${project:-none found})"
+  todo "read .workflow/kit/kit.conf line by line and correct it"
 fi
 
 if [ ! -f .claude/settings.json ]; then cp "$SRC/templates/settings.json" .claude/settings.json; echo "done   .claude/settings.json runs the start script"
@@ -93,12 +121,13 @@ fi
 if [ ! -f CLAUDE.md ]; then cp "$SRC/templates/CLAUDE.md" CLAUDE.md; todo "fill in CLAUDE.md with facts about this project"
 else
   grep -q '^@docs/STATUS.md' CLAUDE.md || { printf '\n@docs/STATUS.md\n' >> CLAUDE.md; echo "done   CLAUDE.md loads docs/STATUS.md"; }
+  claude_imports
   todo "take workflow text out of CLAUDE.md ($(wc -l < CLAUDE.md | tr -d ' ') lines now) and keep the facts"
 fi
 [ -f .standards-cursor ] && { git rm -q --cached .standards-cursor 2>/dev/null; rm -f .standards-cursor; echo "done   .standards-cursor removed"
   left=$(git grep -l 'standards-cursor' -- . 2>/dev/null | head -n 5 | tr '\n' ' '); [ -n "$left" ] && todo "these files still mention .standards-cursor: $left"; }
 [ -f AGENTS.md ] && todo "AGENTS.md: keep the workflow-kit block and remove any obsolete session instructions outside it"
-for f in .claude/rules/workflow.md .claude/settings.json .claude/kit/start.sh .claude/kit/kit.conf .claude/commands/close.md; do
+for f in .workflow/rules/workflow.md .claude/settings.json .workflow/kit/start.sh .workflow/kit/kit.conf .workflow/close.md; do
   git check-ignore -q "$f" && todo "git ignores $f: correct .gitignore, or the project does not carry its workflow"
 done
 echo "Nothing else is committed yet."

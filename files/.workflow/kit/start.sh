@@ -52,7 +52,7 @@ trap 'rm -f "$OUT"' EXIT
       show "Backlog:" "$(list backlog)" 8
       echo "In review, waiting for the operator: $(rows "$(list in_review)" | grep -c .) cards."
     else
-      echo "FIX: the card list did not answer. Not signed in: run '$cmd login'. Command missing: see tracker_cmd in .claude/kit/kit.conf. Work goes on without cards meanwhile."
+      echo "FIX: the card list did not answer. Not signed in: run '$cmd login'. Command missing: see tracker_cmd in .workflow/kit/kit.conf. Work goes on without cards meanwhile."
     fi
   fi
 
@@ -61,7 +61,7 @@ trap 'rm -f "$OUT"' EXIT
     main=$(conf branch main)
     while read -r b sha; do
       git merge-base --is-ancestor "$sha" "origin/$main" 2>/dev/null &&
-        echo "CHECK: $b was merged into $main and nobody has confirmed it is live. Run: sh .claude/kit/close.sh --live"
+        echo "CHECK: $b was merged into $main and nobody has confirmed it is live. Run: sh .workflow/kit/close.sh --live"
     done < "$GIT_DIR_SHARED/kit-unconfirmed"
   fi
 
@@ -73,11 +73,11 @@ trap 'rm -f "$OUT"' EXIT
   # --- newer kit or organization page (found by the last background look)
   have=$(cat "$KIT/VERSION" 2>/dev/null); latest=$(cat "$GIT_DIR_SHARED/kit-latest" 2>/dev/null)
   if [ -n "$latest" ] && [ "${latest#v}" -gt "${have#v}" ] 2>/dev/null; then
-    echo "UPDATE: workflow kit $latest is out, this project has $have. Run before you close: sh .claude/kit/update.sh"
+    echo "UPDATE: workflow kit $latest is out, this project has $have. Run before you close: sh .workflow/kit/update.sh"
   fi
   o=$(cat "$GIT_DIR_SHARED/kit-org-latest" 2>/dev/null)
   if [ -n "$(conf org_rules)" ] && [ -n "$o" ] && [ "$o" != "$(cat "$KIT/ORG_VERSION" 2>/dev/null)" ]; then
-    echo "UPDATE: the organization's page changed. Run before you close: sh .claude/kit/update.sh"
+    echo "UPDATE: the organization's page changed. Run before you close: sh .workflow/kit/update.sh"
   fi
 } > "$OUT" 2>/dev/null
 head -c 9000 "$OUT"

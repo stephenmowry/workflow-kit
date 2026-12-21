@@ -3,7 +3,7 @@
 # Changes only files that the kit owns. Leaves them for you to read and commit.
 KIT=$(cd "$(dirname "$0")" && pwd); cd "$KIT/../.." || exit 1
 . "$KIT/lib.sh"
-[ -z "$(git status --porcelain -- .claude/kit .claude/rules .claude/commands/close.md)" ] || { echo "STOP: the kit's files have changes that are not committed."; exit 1; }
+[ -z "$(git status --porcelain -- .workflow .claude/commands/close.md)" ] || { echo "STOP: the kit's files have changes that are not committed."; exit 1; }
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/kit.XXXXXX") || exit 1; trap 'rm -rf "$TMP"' EXIT
 export GIT_TERMINAL_PROMPT=0
 url=$(conf kit); have=$(cat "$KIT/VERSION" 2>/dev/null); latest=$(newest_tag "$url")
@@ -20,9 +20,10 @@ if [ -n "$org" ]; then
   if git fetch -q "$org" HEAD 2>/dev/null && sha=$(git rev-parse -q --verify FETCH_HEAD); then
     page=$(conf org_page PAGE.md)
     if git cat-file -e "$sha:$page" 2>/dev/null; then
-      { echo "<!-- A copy of $page from this organization's rules repo. Change it there, not here. -->"; git show "$sha:$page"; } > .claude/rules/org.md
+      { echo "<!-- A copy of $page from this organization's rules repo. Change it there, not here. -->"; git show "$sha:$page"; } > .workflow/rules/org.md
       echo "$sha" > "$KIT/ORG_VERSION"; echo "Organization page is up to date."
+      if [ -f CLAUDE.md ] && ! grep -qx '@.workflow/rules/org.md' CLAUDE.md; then printf '\n@.workflow/rules/org.md\n' >> CLAUDE.md; fi
     else echo "NOTE: the organization's rules repo has no $page."; fi
   else echo "NOTE: you cannot read the organization's rules repo, so its page stays as it is."; fi
 fi
-git status --short -- .claude AGENTS.md
+git status --short -- .workflow .claude AGENTS.md CLAUDE.md

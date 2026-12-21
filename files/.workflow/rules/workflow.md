@@ -4,7 +4,7 @@ This file is a copy. Change it in the workflow kit, not here: the next kit updat
 
 ## What the operator's words mean
 
-- "Close" or "consummatum est" (with or without "prd"): run the close command, `/close`. It means commit,
+- "Close" or "consummatum est" (with or without "prd"): follow `.workflow/close.md` (in Claude: `/close`). It means commit,
   push and confirm that it is live. It never means a yes to anything under "What needs the operator's yes".
 - "Consummatum est test": the same, but stop at the test environment, where the project has one.
 - "Incipiat": read what the start script printed and say in a few lines what is waiting. Nothing more.
@@ -34,7 +34,7 @@ This file is a copy. Change it in the workflow kit, not here: the next kit updat
 ## What needs the operator's yes, each time
 
 - Deleting data, or a migration that deletes it (`DELETE`, `DROP`, `TRUNCATE`).
-- Files on this project's hold list (`hold` in `.claude/kit/kit.conf`).
+- Files on this project's hold list (`hold` in `.workflow/kit/kit.conf`).
 - Creating, changing or deleting cloud infrastructure, and anything that clearly raises cost.
 - Anything that is hard to undo, and messages or posts to other people.
 - Another project's code: file a card on its board instead.
@@ -44,13 +44,13 @@ long, a copy made just before, or the old values saved in the same migration. On
 
 ## Closing
 
-- `/close` does the fixed steps in a script. A red check means no push.
+- The close steps (`.workflow/close.md`; in Claude, `/close`) do the fixed work in a script. A red check means no push.
 - One comment on the card: what changed, how to use it, how it was checked, what is live, what is left.
   Then move it to In Review. Never to Done: that is the operator's.
 - Rewrite `docs/STATUS.md`, 60 lines at most. It says where things are now. History is in git and on the cards.
   It never names the live commit: the note is written before the push, and the start script shows the commits.
 - You watch your own push until it is confirmed live. Do not hand that back. After a pull request is merged, the
-  start script says so: run `sh .claude/kit/close.sh --live`.
+  start script says so: run `sh .workflow/kit/close.sh --live`.
 
 ## Talking to the operator
 
@@ -61,7 +61,7 @@ long, a copy made just before, or the old values saved in the same migration. On
 ## Where things go
 
 - Facts about this project: `CLAUDE.md`, or a file in `docs/` that it names. Keep `CLAUDE.md` near 200 lines.
-- Facts about the organization: its own rules repo, copied here as `.claude/rules/org.md`. Never use another
+- Facts about the organization: its own rules repo, copied here as `.workflow/rules/org.md`. Never use another
   organization's rules.
 - Work that is waiting: cards only. Where we are now: `docs/STATUS.md`.
 - A new line in this file: only when the operator asks for it, in the kit.
@@ -72,6 +72,6 @@ long, a copy made just before, or the old values saved in the same migration. On
 
 ## Kit updates
 
-- When the start script says that a newer kit is out, run `sh .claude/kit/update.sh` before you close and leave
+- When the start script says that a newer kit is out, run `sh .workflow/kit/update.sh` before you close and leave
   its changes as a commit of their own. Read that commit's diff first. Something odd in it: do not push, tell
   the operator.

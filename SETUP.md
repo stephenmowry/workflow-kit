@@ -21,10 +21,10 @@ Somebody asked you to set their project up with this kit. Do it in this order. A
      to a card, or under Next in `docs/STATUS.md` without a tracker. The rest stays in the archive file.
    - **docs/STATUS.md.** Where the project is right now, from what you checked, not from memory. No commit numbers.
    - **AGENTS.md, README and the like.** Take out the old way of opening and closing sessions there too.
-   - **Formatter.** When the check also looks at formatting, leave `.claude` out of it (`.prettierignore` or the like), so that a
+   - **Formatter.** When the check also looks at formatting, leave `.claude` and `.workflow` out of it (`.prettierignore` or the like), so that a
      kit update never turns the check red.
-4. Try it: `sh .claude/kit/start.sh` must print no FIX line that you can solve. Commit, then run
-   `sh .claude/kit/close.sh --dry-run`.
+4. Try it: `sh .workflow/kit/start.sh` must print no FIX line that you can solve. Commit, then run
+   `sh .workflow/kit/close.sh --dry-run`.
 5. Existing project: push the branch and open a pull request. Its text says what was kept, what moved where and what was
    dropped, with the line counts before and after (the status log move is its own commit, so it shows as a move), and that reverting the merge undoes it. Do not merge it yourself.
    New project: commit on its main branch; there is nothing to review.

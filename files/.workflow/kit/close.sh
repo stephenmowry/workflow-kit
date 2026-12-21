@@ -9,11 +9,14 @@ KIT=$(cd "$(dirname "$0")" && pwd); cd "$KIT/../.." || exit 1
 APPROVED=''; DRY=''; LIVE=''
 for a in "$@"; do case "$a" in --approved) APPROVED=1;; --dry-run) DRY=1;; --live) LIVE=1;; *) echo "Unknown option: $a"; exit 2;; esac; done
 stop() { echo "STOP: $*"; exit 1; }
+# A machine that limits heavy jobs names its command in WORKFLOW_KIT_WRAP, such as a queue that runs one at a time.
+# The check and the push go through it when it is installed; elsewhere they run as they are.
+wrap=${WORKFLOW_KIT_WRAP:-}; if [ -n "$wrap" ] && ! command -v "${wrap%% *}" >/dev/null 2>&1; then wrap=''; fi
 GIT_DIR_SHARED=$(git rev-parse --git-common-dir)
 main=$(conf branch main)
 confirm_live() { # confirm_live <sha>
   live=$(conf live)
-  if [ -z "$live" ]; then echo "Pushed. This project has no live check (live= in .claude/kit/kit.conf), so confirm it yourself."; return 0; fi
+  if [ -z "$live" ]; then echo "Pushed. This project has no live check (live= in .workflow/kit/kit.conf), so confirm it yourself."; return 0; fi
   live=$(printf '%s\n' "$live" | sed "s/{sha}/$1/g"); echo "Live check: $live"
   sh -c "$live" || stop "it is pushed, but not confirmed live. Find out why now."
   # Whatever was merged up to here is now confirmed too. Before any more output, so a reader that stops early cannot skip it.
@@ -63,20 +66,20 @@ del=$(git diff "$base" HEAD -- '*.sql' | grep -iE '^\+[^+-]*(drop[[:space:]]+(ta
 $del"
 if [ -n "$ask" ] && [ -z "$APPROVED" ]; then
   echo "NEEDS THE OPERATOR'S YES before it is pushed:$ask"
-  echo "Ask, and only after a yes run: sh .claude/kit/close.sh --approved"; exit 3
+  echo "Ask, and only after a yes run: sh .workflow/kit/close.sh --approved"; exit 3
 fi
 
 # --- the project's own check; not for text alone
 check=$(conf check)
 if printf '%s\n' "$files" | grep -qvE '\.(md|txt)$'; then
-  if [ -n "$check" ]; then echo "Check: $check"; sh -c "$check" || stop "the check is red. Nothing was pushed."
-  else echo "NOTE: this project has no check command (check= in .claude/kit/kit.conf)."; fi
+  if [ -n "$check" ]; then echo "Check: $check"; $wrap sh -c "$check" || stop "the check is red. Nothing was pushed."
+  else echo "NOTE: this project has no check command (check= in .workflow/kit/kit.conf)."; fi
   [ -z "$(git status --porcelain --untracked-files=no)" ] || { git status --short --untracked-files=no; stop "the check changed these files. Commit them and run this again."; }
 else echo "Only text changed, so the check is skipped."; fi
 
 sha=$(git rev-parse HEAD)
 [ -n "$DRY" ] && { echo "DRY RUN: would push $(git rev-parse --short HEAD) to $branch."; exit 0; }
-git push -q -u origin "$branch" || stop "the push was refused. Nothing is live."
+$wrap git push -q -u origin "$branch" || stop "the push was refused. Nothing is live."
 echo "Pushed $(git rev-parse --short HEAD) to $branch."
 if [ "$branch" != "$main" ]; then
   echo "$branch $sha" >> "$GIT_DIR_SHARED/kit-unconfirmed"

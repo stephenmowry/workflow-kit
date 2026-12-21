@@ -23,14 +23,24 @@ Keep project instructions outside it. In Codex, say “Incipiat” to see what i
 
 ## What you get
 
-- **Rules** that every session loads by itself: `.claude/rules/workflow.md`, one short page.
+- **Rules** that every session loads by itself: `.workflow/rules/workflow.md`, one short page.
 - **A start script** that shows the git state, the open cards and anything that is missing when a session opens.
 - **One word to finish.** Say "close": the project's check runs, the work is pushed, and it is confirmed live.
 - **A one-screen status note**, `docs/STATUS.md`, that is replaced each time and never grows.
 
+## Where the files are
+
+Everything the kit owns is in `.workflow/`: the rules, the close steps and the scripts. `.claude/` keeps only what
+Claude Code needs to find them (the start hook and the `/close` command). Codex and other agents are sent there by the
+kit's block in `AGENTS.md`. A project on an older version moves over by itself at its next update.
+
+**Machines that limit heavy jobs.** If `WORKFLOW_KIT_WRAP` names a command (for example a queue that runs one heavy
+job at a time), the close script runs its check and its push through it. Where it is not set, or not installed,
+nothing changes.
+
 ## Add more later, one at a time
 
-Each part is one line in `.claude/kit/kit.conf`. Say it to Claude, or write it yourself. Delete the line to take the
+Each part is one line in `.workflow/kit/kit.conf`. Say it to Claude, or write it yourself. Delete the line to take the
 part out.
 
 - "Add the tracker": cards from a tracker that has the `tdm` command. You sign in once.

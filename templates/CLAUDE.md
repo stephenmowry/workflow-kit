@@ -14,4 +14,5 @@
 ## Read when needed
 - (docs/... and when to open it.)
 
+@.workflow/rules/workflow.md
 @docs/STATUS.md
