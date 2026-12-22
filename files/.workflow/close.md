@@ -10,7 +10,7 @@ Close the work of this session. The fixed steps are in `.workflow/kit/close.sh`;
    60 lines at most. Skip this when nothing in it changed. Do not name the live commit: you write this before the
    push.
 3. Commit the work in clear commits: what, why, and the card number.
-4. Run `sh .workflow/kit/close.sh`. It checks, pushes and confirms that the change is live.
+4. Run `sh .workflow/kit/close.sh`. It selects the configured checks for this push. Add `--full` to force the full suite. It checks, pushes and confirms that the change is live.
    - It stops on a red check: fix it and run it again.
    - It stops when something needs the operator's yes, and names it. Ask, wait for the answer, and only then run it
      again with `--approved`. The word "close" is not that yes.

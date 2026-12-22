@@ -45,6 +45,8 @@ long, a copy made just before, or the old values saved in the same migration. On
 ## Closing
 
 - The close steps (`.workflow/close.md`; in Claude, `/close`) do the fixed work in a script. A red check means no push.
+- Let close run the project check once. With check_related configured, check changed files and affected features.
+  Use the full check for shared, unknown or unscoped changes. Use close.sh --full to request it explicitly.
 - One comment on the card: what changed, how to use it, how it was checked, what is live, what is left.
   Then move it to In Review. Never to Done: that is the operator's.
 - Rewrite `docs/STATUS.md`, 60 lines at most. It says where things are now. History is in git and on the cards.

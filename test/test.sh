@@ -155,4 +155,29 @@ t "v5: the whole move is staged together" '[ -n "$(git diff --cached --name-only
 git add -A; git commit -qm v6s; sh "$T/kit/setup.sh" --files-only . v6 >/dev/null
 t "v5: a second run changes nothing" '[ -z "$(git status --porcelain)" ]'
 
+# --- optional affected checks, based on the whole outgoing range
+mkdir "$T/related"; cd "$T/related" || exit 1; git init -q
+printf '%s\n' '{"scripts":{"verify:agent":"echo full","verify:related":"echo small"}}' > package.json
+sh "$T/kit/setup.sh" . >/dev/null || exit 1
+t "detect both commands" 'grep -qx "check_related=npm run verify:related" .workflow/kit/kit.conf'
+git init -q --bare "$T/related.git"; git remote add origin "$T/related.git"
+set_conf check "echo full-suite"; set_conf check_related "sh verify.sh"
+cat > verify.sh <<'END'
+[ "$WORKFLOW_KIT_BASE" = "$(git rev-parse origin/main)" ] || exit 1
+[ "$WORKFLOW_KIT_HEAD" = "$(git rev-parse HEAD)" ] || exit 1
+git diff --no-renames --name-only "$WORKFLOW_KIT_BASE" "$WORKFLOW_KIT_HEAD" | grep -qx feature.js || exit 1
+echo scoped-suite
+END
+git add -A; git commit -qm initial
+t "first push uses full check" 'sh .workflow/kit/close.sh | grep -qx full-suite'
+echo feature > feature.js; git add feature.js; git commit -qm feature
+echo text > notes.md; git add notes.md; git commit -qm notes
+t "selector gets both commits" 'sh .workflow/kit/close.sh --dry-run | grep -qx scoped-suite'
+t "full overrides selector" 'sh .workflow/kit/close.sh --dry-run --full | grep -qx full-suite'
+t "selector permits push" 'sh .workflow/kit/close.sh | grep -q "^Pushed"'
+echo more >> notes.md; git commit -qam docs
+t "forced full also checks docs" 'sh .workflow/kit/close.sh --full --dry-run | grep -qx full-suite'
+set_conf check_related false; git commit -qam failing
+t "red selector blocks push" '! sh .workflow/kit/close.sh >/dev/null && [ "$(git rev-parse HEAD)" != "$(git -C "$T/related.git" rev-parse main)" ]'
+
 [ $BAD = 0 ] && echo "All good." ; exit $BAD

@@ -2,12 +2,13 @@
 # Checks, pushes and confirms what is committed. Stops with one plain sentence when it cannot go on.
 #   close.sh              the normal way
 #   close.sh --approved   the operator said yes to what the last run named
+#   close.sh --full      use the full project check even for a small change
 #   close.sh --dry-run    everything except the push
 #   close.sh --live       only confirm that what is on the main branch now is live (after a merge)
 KIT=$(cd "$(dirname "$0")" && pwd); cd "$KIT/../.." || exit 1
 . "$KIT/lib.sh"
-APPROVED=''; DRY=''; LIVE=''
-for a in "$@"; do case "$a" in --approved) APPROVED=1;; --dry-run) DRY=1;; --live) LIVE=1;; *) echo "Unknown option: $a"; exit 2;; esac; done
+APPROVED=''; DRY=''; LIVE=''; FULL=''
+for a in "$@"; do case "$a" in --full) FULL=1;; --approved) APPROVED=1;; --dry-run) DRY=1;; --live) LIVE=1;; *) echo "Unknown option: $a"; exit 2;; esac; done
 stop() { echo "STOP: $*"; exit 1; }
 # A machine that limits heavy jobs names its command in WORKFLOW_KIT_WRAP, such as a queue that runs one at a time.
 # The check and the push go through it when it is installed; elsewhere they run as they are.
@@ -46,7 +47,11 @@ elif git rev-parse -q --verify "origin/$main" >/dev/null; then base=$(git merge-
 else base=$(git hash-object -t tree /dev/null); fi   # first push: compare with an empty tree
 if [ "$base" = "origin/$branch" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse "$base")" ]; then echo "Nothing to push."; exit 0; fi
 
-files=$(git diff --name-only "$base" HEAD)
+# Resolve the exact range after any rebase. Include both sides of renames.
+WORKFLOW_KIT_BASE=$(git rev-parse --verify "$base") || stop "cannot determine the start of the push."
+WORKFLOW_KIT_HEAD=$(git rev-parse --verify HEAD) || stop "cannot determine the end of the push."
+export WORKFLOW_KIT_BASE WORKFLOW_KIT_HEAD
+files=$(git diff --no-renames --name-only "$WORKFLOW_KIT_BASE" "$WORKFLOW_KIT_HEAD") || stop "cannot list the files to check."
 # --- never, whoever says yes
 printf '%s\n' "$files" | grep -E '(^|/)\.env($|\.)' | grep -vE '\.(example|sample|template)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done | grep . && stop "a file with secrets is in this push. Take it out of the commits."
 if git diff "$base" HEAD | grep -qE '^\+.*-----BEGIN [A-Z ]*PRIVATE KEY-----'; then stop "a private key is in this push. Take it out of the commits."; fi
@@ -71,9 +76,16 @@ fi
 
 # --- the project's own check; not for text alone
 check=$(conf check)
-if printf '%s\n' "$files" | grep -qvE '\.(md|txt)$'; then
+related=$(conf check_related)
+# The project owns the mapping. Only use a selector with a real baseline and a full fallback.
+if [ -z "$FULL" ] && [ -n "$check" ] && [ -n "$related" ] &&
+   git cat-file -e "$WORKFLOW_KIT_BASE^{commit}" 2>/dev/null; then
+  check=$related
+fi
+if [ -n "$FULL" ] || printf '%s\n' "$files" | grep -qvE '\.(md|txt)$'; then
   if [ -n "$check" ]; then echo "Check: $check"; $wrap sh -c "$check" || stop "the check is red. Nothing was pushed."
   else echo "NOTE: this project has no check command (check= in .workflow/kit/kit.conf)."; fi
+  [ "$(git rev-parse HEAD)" = "$WORKFLOW_KIT_HEAD" ] || stop "the commit changed during verification. Run close again."
   [ -z "$(git status --porcelain --untracked-files=no)" ] || { git status --short --untracked-files=no; stop "the check changed these files. Commit them and run this again."; }
 else echo "Only text changed, so the check is skipped."; fi
 

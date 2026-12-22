@@ -11,6 +11,9 @@ Somebody asked you to set their project up with this kit. Do it in this order. A
 3. Do each `YOURS` line:
    - **kit.conf.** The check command must pass on an untouched copy. Run it once. If the project has none, combine what
      exists (lint, types, tests without a database). Fill in `live` when there is a command that proves a deploy.
+     For projects with independent features, set `check_related` to a tested changed-file selector. Keep
+     cross-cutting safety checks and tests of affected consumers. Fall back to `check` for unknowns or shared
+     infrastructure. Run the full suite periodically within the project's existing budget. See README.
      Put in `hold` what is hard to undo here: infrastructure, deploy settings, sign-in. Leave out what the project
      does not have.
    - **CLAUDE.md.** Keep every fact about the project: what it is, commands, rules of the code, traps, where to read

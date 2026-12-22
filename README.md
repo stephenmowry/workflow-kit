@@ -38,6 +38,21 @@ kit's block in `AGENTS.md`. A project on an older version moves over by itself a
 job at a time), the close script runs its check and its push through it. Where it is not set, or not installed,
 nothing changes.
 
+## Faster checks for feature work
+
+Keep `check` as the full command. Set `check_related` in `.workflow/kit/kit.conf` to a project command that
+selects checks from the push. New npm setups recognize `verify:related` alongside `verify:agent`. Existing
+projects keep their configuration when updating. Leave the second command empty until a selector exists.
+
+Close exports `WORKFLOW_KIT_BASE` and `WORKFLOW_KIT_HEAD` as Git object IDs after fetching and rebasing.
+Compare both with `git diff --no-renames --name-only -z "$WORKFLOW_KIT_BASE" "$WORKFLOW_KIT_HEAD"`.
+Cover both sides of moves, all commits and dependent features. Run essential safety checks on code changes.
+Run the full suite if the comparison fails, an area is unknown, or changes affect shared infrastructure.
+A failed check always stops the push. The first push without a baseline runs the full command.
+Markdown and plain text alone skip project checks. `sh .workflow/kit/close.sh --full` forces the full command
+even for documentation. Combine it with `--dry-run` to verify without pushing. Schedule the full suite within
+the project's existing budget. Secret checks, approvals, push limits and live verification stay in place.
+
 ## Add more later, one at a time
 
 Each part is one line in `.workflow/kit/kit.conf`. Say it to Claude, or write it yourself. Delete the line to take the

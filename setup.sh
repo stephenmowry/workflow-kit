@@ -93,9 +93,11 @@ owned; echo "done   kit files $VERSION"
 todo() { echo "YOURS  $*"; }
 
 if [ ! -f .workflow/kit/kit.conf ]; then
-  check=''; project=''; cmd='tdm'
+  check=''; related=''; project=''; cmd='tdm'
   if [ -f package.json ]; then
-    if grep -q '"verify:agent"' package.json; then check='npm run verify:agent'
+    if grep -q '"verify:agent"' package.json; then
+      check='npm run verify:agent'
+      if grep -q '"verify:related"[[:space:]]*:' package.json; then related='npm run verify:related'; fi
     else for s in lint typecheck test; do grep -q "\"$s\":" package.json && check="${check:+$check && }npm run $s"; done; fi
   fi
   [ -f .dispatch.json ] && project=$(tr -d ' \n' < .dispatch.json | sed -n 's/.*"captain":{"project":"\([^"]*\)".*/\1/p')
@@ -105,7 +107,7 @@ if [ ! -f .workflow/kit/kit.conf ]; then
   base=$(cat .env.example .env.local.example .env.local 2>/dev/null | sed -n 's/^TDM_BASE_URL=["]*\(https:[^" ]*\).*/\1/p' | head -n 1)
   [ -n "$base" ] && [ -n "$project" ] && cmd="env TDM_BASE_URL=$base $cmd"
   branch=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#origin/##')
-  sed -e "s#^check=.*#check=$(printf %s "$check" | sed 's/[&#\\]/\\&/g')#" -e "s#^tracker=.*#tracker=$project#" -e "s#^tracker_cmd=.*#tracker_cmd=$cmd#" -e "s#^branch=.*#branch=${branch:-main}#" "$SRC/templates/kit.conf" > .workflow/kit/kit.conf
+  sed -e "s#^check=.*#check=$(printf %s "$check" | sed 's/[&#\\]/\\&/g')#" -e "s#^check_related=.*#check_related=$related#" -e "s#^tracker=.*#tracker=$project#" -e "s#^tracker_cmd=.*#tracker_cmd=$cmd#" -e "s#^branch=.*#branch=${branch:-main}#" "$SRC/templates/kit.conf" > .workflow/kit/kit.conf
   echo "done   .workflow/kit/kit.conf (check: ${check:-none found}; tracker: ${project:-none found})"
   todo "read .workflow/kit/kit.conf line by line and correct it"
 fi
