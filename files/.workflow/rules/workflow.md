@@ -18,6 +18,8 @@ This file is a copy. Change it in the workflow kit, not here: the next kit updat
 - Work on a card. No card yet: make one first. Read the whole card with its comments, not its line in the list.
 - A card that is on hold, or marked for a person, is not yours to pick. Say so and take the next one. When the
   operator names such a card, it is yours: if the tracker then refuses to move it, make it agent-workable and say so.
+- A card In Progress that nobody works on any more: read it, then finish it, or sort it as under "Closing". Not sure
+  whether another session still has it: ask the operator.
 - No tracker in this project: skip every line about cards.
 
 ## While you work
@@ -49,6 +51,9 @@ long, a copy made just before, or the old values saved in the same migration. On
   Use the full check for shared, unknown or unscoped changes. Use close.sh --full to request it explicitly.
 - One comment on the card: what changed, how to use it, how it was checked, what is live, what is left.
   Then move it to In Review. Never to Done: that is the operator's.
+- No card of yours stays In Progress when you stop, also when you stop without a close. Not finished: comment what is
+  done, what is left and what it waits for, then move it to Backlog, on hold if it waits for something. If only a
+  scrap is left, put that on a card of its own and move this one to In Review.
 - Rewrite `docs/STATUS.md`, 60 lines at most. It says where things are now. History is in git and on the cards.
   It never names the live commit: the note is written before the push, and the start script shows the commits.
 - You watch your own push until it is confirmed live. Do not hand that back. After a pull request is merged, the

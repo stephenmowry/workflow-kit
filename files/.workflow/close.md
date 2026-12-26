@@ -15,5 +15,7 @@ Close the work of this session. The fixed steps are in `.workflow/kit/close.sh`;
    - It stops when something needs the operator's yes, and names it. Ask, wait for the answer, and only then run it
      again with `--approved`. The word "close" is not that yes.
 5. On each card you finished: one comment (what changed, how to use it, how it was checked, what is live, what is
-   left), then move it to In Review.
+   left), then move it to In Review. No other card of this session stays In Progress: say on it what is done, what is
+   left and what it waits for, and move it to Backlog, on hold if it waits for something. Then list the cards that
+   are In Progress once more.
 6. Tell the operator in a few lines what is live now and what waits for them.

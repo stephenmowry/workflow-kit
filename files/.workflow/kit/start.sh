@@ -48,6 +48,7 @@ trap 'rm -f "$OUT"' EXIT
     }
     if t=$(list in_progress) && printf '%s\n' "$t" | grep -q 'row(s)'; then
       show "In progress:" "$t" 8
+      [ -n "$(rows "$t")" ] && echo "  Nobody working on one of these? Finish it, or move it to In Review or Backlog with a comment."
       show "To do:" "$(list todo)" 10
       show "Backlog:" "$(list backlog)" 8
       echo "In review, waiting for the operator: $(rows "$(list in_review)" | grep -c .) cards."

@@ -90,6 +90,8 @@ F
 chmod +x "$T/tdm"; set_conf tracker my-app; set_conf tracker_cmd "$T/tdm"; S=$(sh .workflow/kit/start.sh)
 t "cards are shown" 'echo "$S" | grep -q "My App-7 high Doing" && echo "$S" | grep -q "My App-8" && echo "$S" | grep -q "operator: 2 cards"'
 t "backlog shown, held cards counted" 'echo "$S" | grep -q "My App-9 low For later" && echo "$S" | grep -q "My App-10 low Ask me \[for a person\]" && echo "$S" | grep -q "1 on hold" && ! echo "$S" | grep -q "My App-11"'
+t "a card left In Progress is asked about" 'echo "$S" | grep -q "Nobody working on one of these"'
+t "nothing In Progress: nothing asked" 'sed "s/\*in_progress\*) r .*;;/*in_progress*) ;;/" "$T/tdm" > "$T/tdm2"; chmod +x "$T/tdm2"; set_conf tracker_cmd "$T/tdm2"; O=$(sh .workflow/kit/start.sh); echo "$O" | grep -q "My App-8" && ! echo "$O" | grep -q "Nobody working"'
 set_conf tracker_cmd "$T/none"; t "no tracker: one sentence, no stop" 'sh .workflow/kit/start.sh | grep -q "FIX: the card list"'
 i=0; while [ $i -lt 70 ]; do echo x >> docs/STATUS.md; i=$((i+1)); done
 t "a long note is named" 'sh .workflow/kit/start.sh | grep -q "60 is the most"'
